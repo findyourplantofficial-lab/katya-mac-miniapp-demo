@@ -4,7 +4,11 @@
 'use strict';
 
 (function () {
-  const APP_VERSION = '3.0.0';
+  const APP_VERSION = '3.1.0';
+  const params = new URLSearchParams(location.search);
+  const hashParams = new URLSearchParams(location.hash.slice(1));
+  let entryMode = params.get('mode') || params.get('tgWebAppStartParam') || hashParams.get('tgWebAppStartParam') || 'all';
+  if(!['mac','tests','card'].includes(entryMode))entryMode='all';
   const ROOT = document.getElementById('app');
   const BACK = document.getElementById('top-back');
   const RAIL = document.getElementById('progress-rail');
@@ -30,55 +34,63 @@
   // Four core steps: observe -> feel -> connect with life -> find support.
   // Optional deeper steps never replace the closing question.
   const questions = [
-    {
-      id: 0, title: 'Что ты видишь на карте?',
-      body: 'Какие 2–3 детали первыми привлекли твоё внимание?',
-      hint: 'Можно начать словами «Я вижу…» или «Моё внимание привлекает…».',
-      placeholder: 'Я вижу…'
-    },
-    {
-      id: 1, title: 'Какие чувства возникают?',
-      body: 'Посмотри на выбранные детали. Что ты чувствуешь?',
-      hint: 'Можно назвать всего одно чувство. А можно ничего не записывать.',
-      placeholder: 'Когда я смотрю, мне…'
-    },
-    {
-      id: 2, title: 'Что это напоминает тебе?',
-      body: 'Есть ли что-то в этом образе, созвучное твоему сегодняшнему дню?',
-      hint: 'Вспомни ситуацию, настроение или желание. Связи может и не быть.',
-      placeholder: 'Мне вспоминается…'
-    },
-    {
-      id: 3, title: 'Что здесь может поддержать?',
-      body: 'Какая деталь в нём могла бы стать для тебя поддержкой?',
-      hint: 'Можно назвать цвет, место, действие или ощущение. Не нужно искать ответ любой ценой.',
-      placeholder: 'Для меня опорой могло бы стать…'
-    },
-    {
-      id: 4, title: 'Что замечаешь при втором взгляде?',
-      body: 'Вернись к карте. Есть ли деталь, которой ты сначала не заметила?',
-      hint: 'Может быть, ничего не изменилось. Не обязательно находить новое.',
-      placeholder: 'Сейчас я замечаю…'
-    },
-    {
-      id: 5, title: 'Что хочется сохранить в этом образе?',
-      body: 'Какая часть картинки тебе особенно близка? Что хочется оставить как есть?',
-      hint: 'Это может быть даже один цвет или ощущение.',
-      placeholder: 'Мне хочется сохранить…'
-    },
-    {
-      id: 6, title: 'Что бы ты немного изменила?',
-      body: 'Если хочется, мысленно добавь, убери или передвинь одну деталь.',
-      hint: 'Можно просто представить больше света, пространства или движения. Изменять необязательно.',
-      placeholder: 'Я бы добавила…'
-    },
-    {
-      id: 7, title: 'Что из этого можно взять в свой день?',
-      body: 'Есть ли что-то маленькое, что хотелось бы попробовать? Можно ничего не делать прямо сейчас.',
-      hint: 'Иногда достаточно помнить об увиденном или дать себе паузу.',
-      placeholder: 'Возможно, мне подойдёт…'
-    }
-  ];
+  {
+    "id": 0,
+    "title": "Что ты видишь на карте?",
+    "body": "Какие две-три детали первыми привлекли твоё внимание?",
+    "hint": "Можно начать словами «Я вижу…» или «Моё внимание привлекает…».",
+    "placeholder": "Я вижу…"
+  },
+  {
+    "id": 1,
+    "title": "Какие чувства у тебя возникают, когда ты смотришь на эти детали или на карту целиком?",
+    "body": "",
+    "hint": "Можно назвать одно чувство или просто пойти дальше.",
+    "placeholder": "Когда я смотрю, мне…"
+  },
+  {
+    "id": 2,
+    "title": "Что этот образ напоминает тебе о твоей жизни сейчас?",
+    "body": "",
+    "hint": "Если связи с жизнью не возникает, это тоже нормально.",
+    "placeholder": "Мне вспоминается…"
+  },
+  {
+    "id": 3,
+    "title": "Что в этом образе могло бы стать для тебя поддержкой?",
+    "body": "Или: что тебе хотелось бы изменить или добавить на картине?",
+    "hint": "Можно подумать про себя. Не нужно искать ответ любой ценой.",
+    "placeholder": "Для меня опорой могло бы стать…"
+  },
+  {
+    "id": 4,
+    "title": "Что ещё ты замечаешь при повторном взгляде?",
+    "body": "",
+    "hint": "Может быть, ничего не изменилось. Не обязательно находить новое.",
+    "placeholder": "Сейчас я замечаю…"
+  },
+  {
+    "id": 5,
+    "title": "Что хочется сохранить в этом образе?",
+    "body": "",
+    "hint": "Достаточно одной детали или чувства.",
+    "placeholder": "Мне хочется сохранить…"
+  },
+  {
+    "id": 6,
+    "title": "Что сделало бы изображённую ситуацию легче?",
+    "body": "",
+    "hint": "Можно мысленно представить небольшое изменение.",
+    "placeholder": "Было бы легче, если…"
+  },
+  {
+    "id": 7,
+    "title": "Что тебе хотелось бы добавить на картине?",
+    "body": "",
+    "hint": "Можно ничего не добавлять.",
+    "placeholder": "Я бы добавила…"
+  }
+];
   const initialSteps = [0, 1, 2, 3];
   const deeperSteps = [4, 5, 6, 7];
 
@@ -276,7 +288,7 @@
       '<div class="prompt-head">'+
       '<button type="button" class="card-zoom" data-action="view-card" aria-label="Увеличить выбранную карту">'+
       '<img src="'+chosen().image+'" alt="'+esc(chosen().title)+'"><span aria-hidden="true" class="card-zoom-symbol">⤢</span></button>'+
-      '<h2>'+esc(q.title)+'</h2><p class="prompt-body">'+esc(q.body)+'</p></div>'+
+      '<h2>'+esc(q.title)+'</h2>'+(q.body?'<p class="prompt-body">'+esc(q.body)+'</p>':'')+'</div>'+
       '<div class="journal-block"><label class="journal-label" for="reflection">Запиши, если хочется <span>необязательно</span></label>'+
       '<textarea id="reflection" data-note="'+qId+'" maxlength="280" placeholder="'+esc(q.placeholder)+'">'+esc(value)+'</textarea>'+
       (state.index===0?'<p class="journal-note">Заметки остаются только в памяти этой страницы и не отправляются боту.</p>':'')+'</div>'+
@@ -322,8 +334,9 @@
   function renderClosing() {
     setHtml('<div class="closing-scene scene">'+
       '<p class="eyebrow"><span class="dash"></span>ЗАВЕРШЕНИЕ</p>'+
-      '<h2>С какой мыслью <em>ты уходишь?</em></h2>'+
-      '<p class="lead">Прежде чем закончить, посмотри вокруг и почувствуй, где ты сейчас. Что хочется оставить с собой из практики? Если ответа нет — это тоже нормально.</p>'+
+      '<h2>Завершение <em>практики.</em></h2>'+
+      '<div class="closing-prompts"><p>Что бы ты изменила в картине?</p><p>С какой мыслью или опорой ты уходишь?</p><p>Какой первый маленький шаг ты могла бы сделать сегодня?</p></div>'+
+      '<p class="lead">Прежде чем закончить, посмотри вокруг и почувствуй, где ты сейчас. Можно подумать про себя. Отвечать письменно необязательно, и не нужно заставлять себя искать ответ.</p>'+
       '<div class="closing-card"><img src="'+chosen().image+'" alt="'+esc(chosen().title)+'"></div>'+
       '<div class="journal-block"><label class="journal-label" for="personal-phrase">Если появилась мысль — запиши <span>необязательно</span></label>'+
       '<textarea maxlength="110" id="personal-phrase" rows="2" placeholder="Сегодня я хочу запомнить…">'+esc(state.phrase)+'</textarea>'+
@@ -598,10 +611,10 @@
     else surveys=catalogueStatus==='error'?'<div class="catalogue-message"><p>Опросники пока не загрузились. Практика с картами доступна.</p>'+act('Попробовать ещё раз','catalogue-retry','text-button')+'</div>':
       '<p class="catalogue-message" role="status">Загружаем опросники…</p>';
     setHtml('<div class="catalogue-scene"><p class="eyebrow"><span class="dash"></span>КАТЯ О ДУШЕВНОМ</p>'+
-      '<h1>Несколько минут<br><em>для себя.</em></h1><p class="lead">Выберите то, что сейчас ближе. Можно остановиться в любой момент.</p>'+
-      '<div class="catalogue-list"><button type="button" class="catalogue-card catalogue-mac" data-action="mac">'+
-      '<span class="catalogue-number">01</span><span class="catalogue-copy"><strong>Когда всё на тебе</strong><span>Практика с метафорическими картами. Образ, несколько вопросов и ваша личная карточка.</span><small>5–7 минут · можно пропускать</small></span>'+icon('arrow')+'</button>'+surveys+'</div>'+
-      '<p class="catalogue-privacy">Личные ответы остаются в этой вкладке. Вы сами решаете, сохранять ли итог и делиться ли им.</p></div>');
+      (entryMode==='tests'?'<h1>Опросники<br><em>Кати.</em></h1><p class="lead">Выберите опросник. Вы увидите примерное время и пояснение к результату. Можно остановиться в любой момент.</p>':'<h1>Несколько минут<br><em>для себя.</em></h1><p class="lead">Выберите то, что сейчас ближе. Можно остановиться в любой момент.</p>')+
+      '<div class="catalogue-list">'+(entryMode==='tests'?'':'<button type="button" class="catalogue-card catalogue-mac" data-action="mac">'+
+      '<span class="catalogue-number">01</span><span class="catalogue-copy"><strong>Когда всё на тебе</strong><span>Практика с метафорическими картами. Образ, несколько вопросов и ваша личная карточка.</span><small>5–7 минут · можно пропускать</small></span>'+icon('arrow')+'</button>')+surveys+'</div>'+
+      '<p class="catalogue-privacy">Личные ответы остаются в этой вкладке. Вы сами решаете, сохранять ли итог и делиться ли им.</p>'+(entryMode==='tests'?act('Все материалы','all-products','text-button'):'')+'</div>');
   }
 
   function resetAll() {
@@ -716,7 +729,12 @@
     const q=currentSurvey();
     const safety=q?.safety;
     if(safety?.type!=='optional_question'){surveyScreen('survey-result');return;}
-    setHtml('<div class="survey-scene"><p class="eyebrow"><span class="dash"></span>ЕЩЁ ОДИН ВОПРОС, ПО ЖЕЛАНИЮ</p>'+
+    const evaluated=currentEvaluation();
+    if(!evaluated?.complete){surveyScreen('survey-question');return;}
+    setHtml('<div class="survey-scene"><p class="eyebrow"><span class="dash"></span>ВАШ ИТОГ</p>'+
+      '<p class="result-questionnaire-name">'+esc(q.title)+'</p><div class="result-score"><strong>'+evaluated.score+'</strong><span>из '+evaluated.maximum+' баллов</span></div>'+
+      '<h2 class="survey-result-title">'+esc(evaluated.result.title)+'</h2><p class="survey-notice">Авторский опросник для размышления. Перед рекомендациями — ещё один необязательный вопрос.</p>'+
+      '<p class="eyebrow">ПО ЖЕЛАНИЮ</p>'+
       '<h2 class="safety-heading">'+esc(safety.text)+'</h2><p class="survey-notice">Этот ответ не влияет на балл и никому не передаётся. Можно не отвечать.</p>'+
       '<div class="action-stack safety-options">'+safety.options.map(o=>'<button type="button" class="secondary" data-action="survey-safety-answer" data-value="'+esc(o.id)+'">'+esc(o.label)+'</button>').join('')+'</div>'+act('Остановиться и удалить ответы','catalog','text-button')+'</div>');
   }
@@ -741,12 +759,12 @@
     let body='';
     if(relationshipSafety) body='<p class="survey-notice">Число баллов не отменяет важность вашей безопасности. Обычные рекомендации о разговоре с партнёром здесь не показаны.</p>';
     else if(signal) body='<p class="survey-notice">Общая сумма не отменяет важность отмеченных мыслей. Ориентируйтесь прежде всего на рекомендации о поддержке выше.</p>';
-    else body='<h2 class="survey-result-title">'+esc(result.title)+'</h2><div class="survey-description">'+paragraphs(result.text)+'</div>'+((result.recommendations || []).length?'<div class="result-recommendations"><h3>Что можно сделать</h3><ul>'+result.recommendations.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></div>':'');
+    else body='<h2 class="survey-result-title">'+esc(result.title)+'</h2>'+((q.id==='bdi2'||q.id==='gad7')&&result.min===0?'<p class="survey-notice">Это название диапазона в исходном опроснике, а не заключение о состоянии здоровья.</p>':'')+'<div class="survey-description">'+paragraphs(result.text)+'</div>'+((result.recommendations || []).length?'<div class="result-recommendations"><h3>Что можно сделать</h3><ul>'+result.recommendations.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></div>':'');
     setHtml('<div class="survey-scene survey-result"><p class="eyebrow"><span class="dash"></span>ВАШ ИТОГ</p>'+
       (signal?supportMarkup(signal.text):relationshipSafety?supportMarkup(q.safety.response):'')+
       '<p class="result-questionnaire-name">'+esc(q.title)+'</p><div class="result-score"><strong>'+evaluated.score+'</strong><span>из '+evaluated.maximum+' баллов</span></div>'+body+
       '<p class="survey-notice">'+esc(q.notice)+'</p><div class="action-stack">'+act('Сохранить или поделиться итогом','survey-share','primary','download')+'</div>'+
-      (canInvite?'<section class="result-invitation"><h3>Можно обсудить с Катей</h3><p>Если хочется лучше понять результат, можно написать Кате и договориться о бесплатном знакомстве на 15 минут.</p>'+act('Знакомство на 15 минут','survey-contact','secondary')+'<small>Откроется черновик сообщения. Результат к нему не прикрепляется, время встречи вы согласуете в диалоге.</small></section>':'')+
+      (canInvite?'<section class="result-invitation"><h3>Можно обсудить с Катей</h3><p>'+esc(q.invitation.text)+'</p>'+act('Знакомство на 15 минут','survey-contact','secondary')+'<small>Откроется черновик сообщения. Результат к нему не прикрепляется, время встречи вы согласуете в диалоге.</small></section>':'')+
       '<div class="result-secondary-actions">'+act('Вернуться к ответам','survey-edit','text-button')+act('Завершить и удалить ответы','catalog','text-button')+'</div></div>');
   }
 
@@ -759,7 +777,7 @@
     const summary=shareSummary();const q=currentSurvey();
     if(!summary || !q){surveyScreen('survey-result');return;}
     const signal=ENGINE.safetySignal(q,survey.answers);
-    const canContact=contact() && !(signal && q.safety?.suppress_routine_invitation_on_trigger);
+    const canContact=contact() && !(signal && q.safety?.suppress_routine_invitation_on_trigger) && !(q.safety?.type==='optional_question' && survey.safetyChoice===q.safety.trigger_option);
     setHtml('<div class="survey-scene"><p class="eyebrow"><span class="dash"></span>ВЫ РЕШАЕТЕ, ЧЕМ ПОДЕЛИТЬСЯ</p><h2>Только<br><em>краткий итог.</em></h2>'+
       '<p class="lead">Вот весь текст, который попадёт в файл или сообщение. В нём нет ваших ответов и имени.</p><pre class="share-preview">'+esc(summary)+'</pre>'+
       (canContact?'<p class="survey-notice">Если отправите сообщение, Катя увидит итог и ваш профиль Telegram. Отдельные ответы не передаются.</p>':'')+
@@ -811,6 +829,7 @@
   function handleSurvey(action,value) {
     if(action==='catalog'){requestCatalogue();return true;}
     if(action==='catalogue-retry'){loadCatalogue();return true;}
+    if(action==='all-products'){entryMode='all';resetAll();return true;}
     if(action==='mac'){
       resetAll();state.history=[{screen:'catalog',index:0,steps:[...initialSteps]}];state.screen='intro';render();return true;
     }
@@ -826,7 +845,7 @@
     if(action==='survey-safety-answer' && state.screen==='survey-safety' && q.safety.options.some(o=>o.id===value)){
       survey.safetyChoice=value;surveyScreen('survey-result');
     }
-    if(action==='survey-edit'){survey.index=0;surveyScreen('survey-question');}
+    if(action==='survey-edit'){survey.index=0;survey.safetyChoice=null;surveyScreen('survey-question');}
     if(action==='survey-share' && state.screen==='survey-result')surveyScreen('survey-share');
     if(action==='survey-share-back')surveyScreen('survey-result');
     if(action==='survey-download')downloadSurvey();
@@ -950,6 +969,12 @@
                 catalogueStatus}),
     reset:resetAll
   };
+  if(entryMode==='mac') {state.screen='intro';state.history=[{screen:'catalog',index:0,steps:[...initialSteps]}];}
+  if(entryMode==='card'){
+    const id=Number(params.get('card'));
+    if(cards.some(c=>c.id===id)){state.card=id;state.screen='result';}
+    else entryMode='all';
+  }
   render();
   loadCatalogue();
 })();
