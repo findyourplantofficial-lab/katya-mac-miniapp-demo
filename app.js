@@ -4,12 +4,17 @@
 'use strict';
 
 (function () {
-  const APP_VERSION = '2.2.0';
+  const APP_VERSION = '3.0.0';
   const ROOT = document.getElementById('app');
   const BACK = document.getElementById('top-back');
   const RAIL = document.getElementById('progress-rail');
   const BAR = document.getElementById('progress-bar');
   const TOAST = document.getElementById('toast');
+  const HOME = document.getElementById('top-home');
+  const ENGINE = window.KatyaQuestionnaires;
+  let catalogue = null;
+  let catalogueStatus = 'loading';
+  let survey = {id:null,index:0,answers:{},safetyChoice:null,resumeIndex:null};
   let tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   let telegramInitialized = false;
 
@@ -78,7 +83,7 @@
   const deeperSteps = [4, 5, 6, 7];
 
   const state = {
-    screen: 'intro',
+    screen: 'catalog',
     history: [],
     card: null,
     steps: [...initialSteps],
@@ -144,10 +149,17 @@
   }
 
   function updateNavigation() {
-    const show=state.history.length>0;
+    const isSurvey=state.screen.startsWith('survey-');
+    const show=isSurvey || state.history.length>0;
     BACK.classList.toggle('hidden',!show);
-    RAIL.classList.toggle('hidden',state.screen==='intro');
+    HOME.classList.toggle('hidden',state.screen==='catalog');
+    RAIL.classList.toggle('hidden',state.screen==='intro' || state.screen==='catalog' || state.screen==='survey-intro');
+    document.querySelector('.slow-label').classList.toggle('hidden',state.screen!=='catalog');
     let progress=0;
+    if(isSurvey && currentSurvey()) {
+      progress=state.screen==='survey-result'||state.screen==='survey-share'?100:
+        state.screen==='survey-safety'?96:100*survey.index/currentSurvey().questions.length;
+    }
     if(state.screen==='deck') progress=10;
     if(state.screen==='reveal') progress=22;
     if(state.screen==='question') progress=27 + 52*(state.index+1)/state.steps.length;
@@ -155,6 +167,13 @@
     if(state.screen==='depth') progress=80;
     if(state.screen==='result') progress=100;
     BAR.style.width=progress+'%';
+    RAIL.setAttribute('role','progressbar');
+    RAIL.setAttribute('aria-valuemin','0');
+    RAIL.setAttribute('aria-valuemax','100');
+    RAIL.setAttribute('aria-valuenow',String(Math.round(progress)));
+    const footer=document.querySelector('.footer');
+    footer.innerHTML=isSurvey?'<span>Ответы остаются в этой вкладке</span>':
+      '<span>Твой темп.</span><span class="footer-star" aria-hidden="true">✧</span><span>Пространство для себя.</span>';
     try {
       if (tg && tg.BackButton) show ? tg.BackButton.show() : tg.BackButton.hide();
     } catch {}
@@ -168,9 +187,12 @@
   }
 
   function back() {
+    if(document.getElementById('leave-dialog')){closeLeaveDialog();return;}
     if(document.getElementById('save-image-overlay')){closeSavePreview();return;}
     if(document.getElementById('card-zoom-overlay')){closeCardOverlay();return;}
+    if(state.screen.startsWith('survey-')){surveyBack();return;}
     if(!state.history.length)return;
+    if(state.history[state.history.length-1].screen==='catalog'){requestCatalogue();return;}
     const last=state.history.pop();
     state.screen=last.screen;
     state.index=last.index;
@@ -183,6 +205,13 @@
   function render() {
     updateNavigation();
     switch(state.screen) {
+      case 'catalog': renderCatalogue();break;
+      case 'survey-intro': renderSurveyIntro();break;
+      case 'survey-question': renderSurveyQuestion();break;
+      case 'survey-support': renderSurveySupport();break;
+      case 'survey-safety': renderSurveySafety();break;
+      case 'survey-result': renderSurveyResult();break;
+      case 'survey-share': renderSurveyShare();break;
       case 'intro': renderIntro();break;
       case 'deck': renderDeck();break;
       case 'reveal': renderReveal();break;
@@ -319,6 +348,7 @@
       act('Посмотреть изображение','preview-image','secondary','eye')+
       '<p class="save-explanation">На телефоне откроется меню сохранения. Если его нет, выбери «Посмотреть изображение».</p>'+
       '<p class="result-signoff">С теплом, Катя о душевном 🌿</p></div>'+
+      act('Вернуться к выбору','catalog','text-button')+
       '</div>');
     scheduleCardRender();
   }
@@ -530,8 +560,288 @@
     });
   }
 
+  // Questionnaire answers live only in this closure, until an explicit reset or tab close.
+  const paragraphs = text => String(text || '').split(/\n+/).filter(Boolean).map(p=>'<p>'+esc(p)+'</p>').join('');
+  const currentSurvey = () => catalogue && catalogue.questionnaires.find(q=>q.id===survey.id);
+  const contact = () => {
+    const c=window.KATYA_CONTACT;
+    return c && c.verified === true && /^[A-Za-z0-9_]{5,32}$/.test(c.username || '') ? c : null;
+  };
+
+  async function loadCatalogue() {
+    catalogueStatus='loading';
+    if(state.screen==='catalog')render();
+    try {
+      const response=await fetch('questionnaires.json?v='+APP_VERSION,{credentials:'omit',cache:'no-cache'});
+      if(!response.ok)throw new Error('Catalogue unavailable');
+      catalogue=ENGINE.validateCatalogue(await response.json());
+      catalogueStatus='ready';
+    } catch(error) {
+      catalogueStatus='error';
+      console.warn('Questionnaires could not be loaded');
+    }
+    if(state.screen==='catalog')render();
+  }
+
+  function renderCatalogue() {
+    const descriptions={
+      bdi2:'Заметьте, как менялось ваше самочувствие в последние две недели.',
+      gad7:'Оцените, насколько часто появлялись тревожные переживания.',
+      relationships:'Прислушайтесь к тому, как вы сейчас чувствуете себя в паре.'
+    };
+    let surveys='';
+    if(catalogueStatus==='ready') surveys=catalogue.questionnaires.map((q,i)=>
+      '<button type="button" class="catalogue-card" data-action="survey-open" data-value="'+esc(q.id)+'">'+
+      '<span class="catalogue-number">0'+(i+2)+'</span><span class="catalogue-copy"><strong>'+esc(q.title)+'</strong>'+
+      '<span>'+esc(descriptions[q.id] || q.description)+'</span><small>'+esc(ENGINE.minutesLabel(q))+' · '+q.questions.length+' '+(q.questions.length===21?'группа вопросов':'вопросов')+'</small></span>'+icon('arrow')+'</button>'
+    ).join('');
+    else surveys=catalogueStatus==='error'?'<div class="catalogue-message"><p>Опросники пока не загрузились. Практика с картами доступна.</p>'+act('Попробовать ещё раз','catalogue-retry','text-button')+'</div>':
+      '<p class="catalogue-message" role="status">Загружаем опросники…</p>';
+    setHtml('<div class="catalogue-scene"><p class="eyebrow"><span class="dash"></span>КАТЯ О ДУШЕВНОМ</p>'+
+      '<h1>Несколько минут<br><em>для себя.</em></h1><p class="lead">Выберите то, что сейчас ближе. Можно остановиться в любой момент.</p>'+
+      '<div class="catalogue-list"><button type="button" class="catalogue-card catalogue-mac" data-action="mac">'+
+      '<span class="catalogue-number">01</span><span class="catalogue-copy"><strong>Когда всё на тебе</strong><span>Практика с метафорическими картами. Образ, несколько вопросов и ваша личная карточка.</span><small>5–7 минут · можно пропускать</small></span>'+icon('arrow')+'</button>'+surveys+'</div>'+
+      '<p class="catalogue-privacy">Личные ответы остаются в этой вкладке. Вы сами решаете, сохранять ли итог и делиться ли им.</p></div>');
+  }
+
+  function resetAll() {
+    clearTimeout(toastTimer);TOAST.classList.add('hidden');TOAST.textContent='';
+    state.screen='catalog';state.history=[];state.card=null;state.steps=[...initialSteps];state.index=0;
+    state.notes={};state.phrase='';state.hintOpen=false;
+    survey={id:null,index:0,answers:{},safetyChoice:null,resumeIndex:null};
+    invalidateImage();closeCardOverlay();closeSavePreview();closeLeaveDialog();
+    render();
+  }
+
+  function hasPrivateProgress() {
+    return Object.keys(survey.answers).length>0 || Object.values(state.notes).some(Boolean) || Boolean(state.phrase) || Boolean(state.card);
+  }
+
+  function closeLeaveDialog() {
+    document.getElementById('leave-dialog')?.remove();
+  }
+
+  function requestCatalogue() {
+    if(!hasPrivateProgress()){resetAll();return;}
+    if(document.getElementById('leave-dialog'))return;
+    const overlay=document.createElement('div');
+    overlay.id='leave-dialog';overlay.className='leave-overlay';
+    overlay.innerHTML='<section class="leave-panel" role="dialog" aria-modal="true" aria-labelledby="leave-title">'+
+      '<p class="eyebrow">МОЖНО ОСТАНОВИТЬСЯ</p><h2 id="leave-title">Вернуться<br>к выбору?</h2>'+
+      '<p class="lead">Ответы и итог будут удалены из этой вкладки. Ничего не отправится Кате.</p>'+
+      '<div class="action-stack"><button type="button" class="primary" data-leave="confirm">Удалить ответы и выйти</button>'+
+      '<button type="button" class="secondary" data-leave="stay">Продолжить</button></div></section>';
+    overlay.addEventListener('click',event=>{
+      const action=event.target.closest('[data-leave]')?.dataset.leave;
+      if(action==='confirm')resetAll();
+      if(action==='stay'||event.target===overlay){closeLeaveDialog();HOME.focus({preventScroll:true});}
+    });
+    overlay.addEventListener('keydown',event=>{
+      if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeLeaveDialog();HOME.focus({preventScroll:true});return;}
+      if(event.key==='Tab'){
+        const buttons=[...overlay.querySelectorAll('button')];
+        if(event.shiftKey && document.activeElement===buttons[0]){event.preventDefault();buttons[1].focus();}
+        else if(!event.shiftKey && document.activeElement===buttons[1]){event.preventDefault();buttons[0].focus();}
+      }
+    });
+    document.body.appendChild(overlay);
+    overlay.querySelector('[data-leave="stay"]').focus();
+  }
+
+  function openSurvey(id) {
+    if(!catalogue?.questionnaires.some(q=>q.id===id))return;
+    resetAll();
+    survey.id=id;state.screen='survey-intro';render();
+  }
+
+  function surveyScreen(screen) {
+    state.screen=screen;render();
+  }
+
+  function renderSurveyIntro() {
+    const q=currentSurvey();
+    if(!q){resetAll();return;}
+    setHtml('<div class="survey-scene survey-intro"><p class="eyebrow"><span class="dash"></span>В СВОЁМ ТЕМПЕ</p>'+
+      '<h2>'+esc(q.title)+'</h2><div class="survey-meta"><span>'+esc(ENGINE.minutesLabel(q))+'</span><span>'+q.questions.length+' вопросов</span></div>'+
+      '<div class="survey-description">'+paragraphs(q.description)+'</div><div class="survey-note">'+paragraphs(q.instructions)+'</div>'+
+      '<p class="survey-notice">'+esc(q.notice)+'</p><div class="action-stack">'+act('Начать опросник','survey-begin','primary','arrow')+
+      act('Вернуться к выбору','catalog','text-button')+'</div><p class="survey-privacy">Ответы не сохраняются на сервере и не отправляются Кате. После обновления или закрытия вкладки они исчезнут. Поделиться итогом можно будет отдельно, только по вашему желанию.</p></div>');
+  }
+
+  function renderSurveyQuestion() {
+    const q=currentSurvey();
+    const question=q?.questions[survey.index];
+    if(!question){resetAll();return;}
+    const selected=survey.answers[question.id];
+    const valid=question.options.some(o=>o.id===selected);
+    const substantiveTitle=!/^(Вопрос|Утверждение) \d+$/i.test(question.title);
+    const title=substantiveTitle?question.title:question.text;
+    const body=substantiveTitle?question.text:'';
+    setHtml('<div class="survey-scene survey-question"><div class="survey-question-meta"><span>'+esc(q.title)+'</span><span>'+String(survey.index+1).padStart(2,'0')+' / '+q.questions.length+'</span></div>'+
+      '<h2 id="survey-question-title">'+esc(title)+'</h2>'+(body?'<p class="survey-question-body">'+esc(body)+'</p>':'')+
+      (q.id==='gad7'?'<p class="survey-question-body">За последние 14 дней</p>':'')+
+      '<fieldset class="survey-options" aria-labelledby="survey-question-title"><legend class="sr-only">Выберите один ответ</legend>'+question.options.map((option,i)=>
+        '<label class="survey-option'+(selected===option.id?' selected':'')+'"><input type="radio" name="survey-answer" value="'+esc(option.id)+'"'+(selected===option.id?' checked':'')+'><span class="option-mark" aria-hidden="true"></span><span>'+esc(option.label)+'</span></label>'
+      ).join('')+'</fieldset><div class="survey-question-controls"><button type="button" class="primary" data-action="survey-next"'+(!valid?' disabled':'')+'>'+(survey.index===q.questions.length-1?'Завершить опросник':'Дальше')+icon('arrow')+'</button>'+
+      '<p class="survey-choice-hint">Один ответ. Его можно изменить, вернувшись назад.</p>'+act('Остановиться и удалить ответы','catalog','text-button')+'</div></div>');
+  }
+
+  function surveyNext() {
+    const q=currentSurvey();
+    if(!q || state.screen!=='survey-question')return;
+    const question=q.questions[survey.index];
+    if(!question.options.some(o=>o.id===survey.answers[question.id]))return;
+    if(q.safety?.type==='self_harm' && question.id===q.safety.item_id && ENGINE.safetySignal(q,survey.answers)) {
+      survey.resumeIndex=survey.index+1;surveyScreen('survey-support');return;
+    }
+    if(survey.index<q.questions.length-1){survey.index++;surveyScreen('survey-question');return;}
+    if(q.safety?.type==='optional_question'){surveyScreen('survey-safety');return;}
+    surveyScreen('survey-result');
+  }
+
+  function supportMarkup(text) {
+    return '<section class="support-panel"><p class="eyebrow">СНАЧАЛА О ПОДДЕРЖКЕ</p><div>'+paragraphs(text)+'</div></section>';
+  }
+
+  function renderSurveySupport() {
+    const q=currentSurvey();
+    const signal=q && ENGINE.safetySignal(q,survey.answers);
+    if(!signal){surveyScreen('survey-question');return;}
+    setHtml('<div class="survey-scene"><h2>Сейчас важнее<br><em>поддержка.</em></h2>'+supportMarkup(signal.text)+
+      '<p class="survey-notice">Вы можете закончить здесь. Продолжать опросник необязательно.</p><div class="action-stack">'+act('Остановиться и удалить ответы','catalog','primary')+
+      act('Продолжить, если сейчас удобно','survey-support-continue','secondary')+'</div></div>');
+  }
+
+  function renderSurveySafety() {
+    const q=currentSurvey();
+    const safety=q?.safety;
+    if(safety?.type!=='optional_question'){surveyScreen('survey-result');return;}
+    setHtml('<div class="survey-scene"><p class="eyebrow"><span class="dash"></span>ЕЩЁ ОДИН ВОПРОС, ПО ЖЕЛАНИЮ</p>'+
+      '<h2 class="safety-heading">'+esc(safety.text)+'</h2><p class="survey-notice">Этот ответ не влияет на балл и никому не передаётся. Можно не отвечать.</p>'+
+      '<div class="action-stack safety-options">'+safety.options.map(o=>'<button type="button" class="secondary" data-action="survey-safety-answer" data-value="'+esc(o.id)+'">'+esc(o.label)+'</button>').join('')+'</div>'+act('Остановиться и удалить ответы','catalog','text-button')+'</div>');
+  }
+
+  function currentEvaluation() {
+    const q=currentSurvey();
+    return q?ENGINE.evaluate(q,survey.answers):null;
+  }
+
+  function renderSurveyResult() {
+    const q=currentSurvey();
+    const evaluated=currentEvaluation();
+    if(!evaluated?.complete){
+      if(q){survey.index=q.questions.findIndex(question=>evaluated.missing.includes(question.id));surveyScreen('survey-question');}
+      else resetAll();
+      return;
+    }
+    const signal=ENGINE.safetySignal(q,survey.answers);
+    const relationshipSafety=q.safety?.type==='optional_question' && survey.safetyChoice===q.safety.trigger_option;
+    const canInvite=contact() && !relationshipSafety && !(signal && q.safety?.suppress_routine_invitation_on_trigger);
+    const result=evaluated.result;
+    let body='';
+    if(relationshipSafety) body='<p class="survey-notice">Число баллов не отменяет важность вашей безопасности. Обычные рекомендации о разговоре с партнёром здесь не показаны.</p>';
+    else if(signal) body='<p class="survey-notice">Общая сумма не отменяет важность отмеченных мыслей. Ориентируйтесь прежде всего на рекомендации о поддержке выше.</p>';
+    else body='<h2 class="survey-result-title">'+esc(result.title)+'</h2><div class="survey-description">'+paragraphs(result.text)+'</div>'+((result.recommendations || []).length?'<div class="result-recommendations"><h3>Что можно сделать</h3><ul>'+result.recommendations.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></div>':'');
+    setHtml('<div class="survey-scene survey-result"><p class="eyebrow"><span class="dash"></span>ВАШ ИТОГ</p>'+
+      (signal?supportMarkup(signal.text):relationshipSafety?supportMarkup(q.safety.response):'')+
+      '<p class="result-questionnaire-name">'+esc(q.title)+'</p><div class="result-score"><strong>'+evaluated.score+'</strong><span>из '+evaluated.maximum+' баллов</span></div>'+body+
+      '<p class="survey-notice">'+esc(q.notice)+'</p><div class="action-stack">'+act('Сохранить или поделиться итогом','survey-share','primary','download')+'</div>'+
+      (canInvite?'<section class="result-invitation"><h3>Можно обсудить с Катей</h3><p>Если хочется лучше понять результат, можно написать Кате и договориться о бесплатном знакомстве на 15 минут.</p>'+act('Знакомство на 15 минут','survey-contact','secondary')+'<small>Откроется черновик сообщения. Результат к нему не прикрепляется, время встречи вы согласуете в диалоге.</small></section>':'')+
+      '<div class="result-secondary-actions">'+act('Вернуться к ответам','survey-edit','text-button')+act('Завершить и удалить ответы','catalog','text-button')+'</div></div>');
+  }
+
+  function shareSummary() {
+    const q=currentSurvey();const evaluated=currentEvaluation();
+    return evaluated?.complete?q.title+'\nИтоговый балл: '+evaluated.score+' из '+evaluated.maximum+'\nЭто результат самооценки, не диагноз.':null;
+  }
+
+  function renderSurveyShare() {
+    const summary=shareSummary();const q=currentSurvey();
+    if(!summary || !q){surveyScreen('survey-result');return;}
+    const signal=ENGINE.safetySignal(q,survey.answers);
+    const canContact=contact() && !(signal && q.safety?.suppress_routine_invitation_on_trigger);
+    setHtml('<div class="survey-scene"><p class="eyebrow"><span class="dash"></span>ВЫ РЕШАЕТЕ, ЧЕМ ПОДЕЛИТЬСЯ</p><h2>Только<br><em>краткий итог.</em></h2>'+
+      '<p class="lead">Вот весь текст, который попадёт в файл или сообщение. В нём нет ваших ответов и имени.</p><pre class="share-preview">'+esc(summary)+'</pre>'+
+      (canContact?'<p class="survey-notice">Если отправите сообщение, Катя увидит итог и ваш профиль Telegram. Отдельные ответы не передаются.</p>':'')+
+      '<div class="action-stack">'+act('Сохранить TXT на устройство','survey-download','primary','download')+
+      (typeof navigator.share==='function'?act('Поделиться через устройство','survey-native-share','secondary'):'')+
+      (canContact?act('Открыть диалог с Катей с этим итогом','survey-send-result','secondary'):'')+
+      act('Вернуться к результату','survey-share-back','text-button')+'</div>'+
+      '<p class="survey-privacy">Ничего не отправляется автоматически. В Telegram откроется черновик, который вы сможете изменить или удалить. Для отправки нужно нажать кнопку в самом Telegram.</p>'+
+      (signal?'<p class="survey-notice">Не откладывайте живую поддержку ради отправки результата. Этот сервис не отслеживает сообщения о риске в реальном времени.</p>':'')+'</div>');
+  }
+
+  function openKatyaDraft(text) {
+    const c=contact();if(!c)return;
+    // The sensitive summary is only placed in a URL after the explicit preview/consent click.
+    const url='https://t.me/'+c.username+'?text='+encodeURIComponent(text);
+    try {
+      if(tg && typeof tg.openTelegramLink==='function'){tg.openTelegramLink(url);return;}
+    } catch {}
+    const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.click();
+  }
+
+  function downloadSurvey() {
+    const summary=shareSummary();if(!summary || state.screen!=='survey-share')return;
+    const blob=new Blob(['\ufeff'+summary+'\n'],{type:'text/plain;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement('a');link.href=url;link.download='katya-'+survey.id+'-result.txt';
+    document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    showToast('Файл подготовлен. Проверьте загрузки устройства.');
+  }
+
+  function surveyBack() {
+    if(state.screen==='survey-share'){surveyScreen('survey-result');return;}
+    if(state.screen==='survey-result'){
+      if(currentSurvey()?.safety?.type==='optional_question')surveyScreen('survey-safety');
+      else {survey.index=currentSurvey().questions.length-1;surveyScreen('survey-question');}
+      return;
+    }
+    if(state.screen==='survey-support'){surveyScreen('survey-question');return;}
+    if(state.screen==='survey-safety'){survey.index=currentSurvey().questions.length-1;surveyScreen('survey-question');return;}
+    if(state.screen==='survey-question'){
+      if(survey.index>0){survey.index--;surveyScreen('survey-question');}
+      else surveyScreen('survey-intro');
+      return;
+    }
+    requestCatalogue();
+  }
+
+  function handleSurvey(action,value) {
+    if(action==='catalog'){requestCatalogue();return true;}
+    if(action==='catalogue-retry'){loadCatalogue();return true;}
+    if(action==='mac'){
+      resetAll();state.history=[{screen:'catalog',index:0,steps:[...initialSteps]}];state.screen='intro';render();return true;
+    }
+    if(action==='survey-open'){openSurvey(value);return true;}
+    if(!action.startsWith('survey-'))return false;
+    const q=currentSurvey();if(!q)return true;
+    if(action==='survey-begin'){survey.index=0;surveyScreen('survey-question');}
+    if(action==='survey-next')surveyNext();
+    if(action==='survey-support-continue' && state.screen==='survey-support'){
+      survey.index=survey.resumeIndex;survey.resumeIndex=null;
+      surveyScreen(survey.index<q.questions.length?'survey-question':'survey-result');
+    }
+    if(action==='survey-safety-answer' && state.screen==='survey-safety' && q.safety.options.some(o=>o.id===value)){
+      survey.safetyChoice=value;surveyScreen('survey-result');
+    }
+    if(action==='survey-edit'){survey.index=0;surveyScreen('survey-question');}
+    if(action==='survey-share' && state.screen==='survey-result')surveyScreen('survey-share');
+    if(action==='survey-share-back')surveyScreen('survey-result');
+    if(action==='survey-download')downloadSurvey();
+    if(action==='survey-send-result' && state.screen==='survey-share' && shareSummary())openKatyaDraft(shareSummary());
+    if(action==='survey-contact' && state.screen==='survey-result')openKatyaDraft('Здравствуйте! Хочу записаться на бесплатное знакомство на 15 минут.');
+    if(action==='survey-native-share' && state.screen==='survey-share' && shareSummary() && typeof navigator.share==='function'){
+      try {Promise.resolve(navigator.share({text:shareSummary()})).catch(error=>{if(error?.name!=='AbortError')showToast('Не удалось открыть меню. Можно сохранить итог в TXT.');});}
+      catch {showToast('Можно сохранить итог в TXT.');}
+    }
+    return true;
+  }
+
   function handle(action,value) {
     haptic();
+    if(handleSurvey(action,value))return;
     if(action==='start'){go('deck');return;}
     if(action==='card'){
       const card=Number(value);
@@ -589,10 +899,26 @@
     }
   });
 
+  ROOT.addEventListener('change',event=>{
+    const target=event.target;
+    if(target.name!=='survey-answer' || state.screen!=='survey-question')return;
+    const q=currentSurvey();const question=q?.questions[survey.index];
+    if(!question?.options.some(o=>o.id===target.value))return;
+    survey.answers[question.id]=target.value;
+    ROOT.querySelectorAll('.survey-option').forEach(label=>label.classList.toggle('selected',label.querySelector('input').checked));
+    ROOT.querySelector('[data-action="survey-next"]').disabled=false;
+    if(q.safety?.type==='self_harm' && question.id===q.safety.item_id && ENGINE.safetySignal(q,survey.answers)) {
+      survey.resumeIndex=survey.index+1;surveyScreen('survey-support');
+    }
+  });
+
   BACK.addEventListener('click',back);
+  HOME.addEventListener('click',requestCatalogue);
   window.addEventListener('keydown',e=>{
     if(e.key==='Escape'){
-      if(document.getElementById('save-image-overlay')){
+      if(document.getElementById('leave-dialog')){
+        e.preventDefault();closeLeaveDialog();HOME.focus({preventScroll:true});
+      }else if(document.getElementById('save-image-overlay')){
         e.preventDefault();closeSavePreview();
       }else if(document.getElementById('card-zoom-overlay')){e.preventDefault();closeCardOverlay();}
       else if(state.history.length){e.preventDefault();back();}
@@ -619,8 +945,11 @@
   window.__KATYA_DEMO__={
     version:APP_VERSION,
     state:()=>({screen:state.screen,card:state.card,steps:[...state.steps],index:state.index,
-                noteCount:Object.values(state.notes).filter(x=>x.trim()).length,imageReady:!!state.imageBlob}),
-    reset:()=>{state.screen='intro';state.history=[];state.card=null;state.steps=[...initialSteps];state.index=0;state.notes={};state.phrase='';invalidateImage();closeCardOverlay();render();}
+                noteCount:Object.values(state.notes).filter(x=>x.trim()).length,imageReady:!!state.imageBlob,
+                surveyId:survey.id,surveyIndex:survey.index,answerCount:Object.keys(survey.answers).length,
+                catalogueStatus}),
+    reset:resetAll
   };
   render();
+  loadCatalogue();
 })();
