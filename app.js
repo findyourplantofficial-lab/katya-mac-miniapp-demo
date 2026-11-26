@@ -4,7 +4,7 @@
 'use strict';
 
 (function () {
-  const APP_VERSION = '3.1.0';
+  const APP_VERSION = '3.2.0';
   const params = new URLSearchParams(location.search);
   const hashParams = new URLSearchParams(location.hash.slice(1));
   let entryMode = params.get('mode') || params.get('tgWebAppStartParam') || hashParams.get('tgWebAppStartParam') || 'all';
@@ -23,9 +23,9 @@
   let telegramInitialized = false;
 
   const cards = [
-    { id: 1, title: 'Росток среди камней', image: 'assets/card_1.jpg', wallpaper: 'assets/wallpaper_1.jpg' },
-    { id: 2, title: 'Женщина у окна', image: 'assets/card_2.jpg', wallpaper: 'assets/wallpaper_2.jpg' },
-    { id: 3, title: 'Творческая мастерская', image: 'assets/card_3.jpg', wallpaper: 'assets/wallpaper_3.jpg' }
+    { id: 1, title: 'Росток среди камней', image: 'assets/card_1.jpg', wallpaper: 'assets/wallpaper_1_clean.jpg' },
+    { id: 2, title: 'Женщина у окна', image: 'assets/card_2.jpg', wallpaper: 'assets/wallpaper_2_clean.jpg' },
+    { id: 3, title: 'Творческая мастерская', image: 'assets/card_3.jpg', wallpaper: 'assets/wallpaper_3_clean.jpg' }
   ];
 
   // One coherent practice. No artificial topic gate without different content.
@@ -353,7 +353,7 @@
       '<p class="lead" style="margin:0 0 18px">'+(hasThought?'На карточке — твоя фраза. Можно сохранить её на телефон.':'Ты не обязана придумывать итог. Можно сохранить только выбранный образ.')+'</p>'+
       '<div class="personal-card"><img src="'+chosen().wallpaper+'" alt="Карта для телефона">'+
       '<div class="overlay"><small id="live-caption">'+(hasThought?'МОЯ МЫСЛЬ':'МОЯ КАРТА')+'</small><strong id="live-phrase">'+esc(label)+'</strong></div></div>'+
-      '<p class="result-gift-label">Твоя карточка для телефона · Катя о душевном</p>'+
+      '<p class="result-gift-label">Твоя карточка для телефона</p>'+
       '<div class="result-input"><label for="personal-phrase">'+(hasThought?'Изменить свою фразу':'Если хочешь, добавь свою мысль')+'</label>'+
       '<textarea maxlength="110" id="personal-phrase" rows="2" placeholder="Сегодня я хочу запомнить…">'+esc(state.phrase)+'</textarea>'+
       '<small>Текст остаётся в этой вкладке до её закрытия или обновления; боту не передаётся.</small></div>'+
@@ -396,13 +396,6 @@
     ctx.fillText(hasThought?'М О Я   М Ы С Л Ь':'М О Я   К А Р Т А',540,y+78);
     ctx.font='500 64px Georgia, serif';
     lines.forEach((line,i)=>ctx.fillText(line,540,y+188+(i-(lines.length-1)/2)*87));
-    // Attribution belongs to the downloaded image, not just the web page.
-    ctx.fillStyle='rgba(31,38,31,.72)';
-    roundRect(ctx,310,1770,460,70,26);
-    ctx.fill();
-    ctx.fillStyle='#fffaf0';
-    ctx.font='500 31px Georgia, serif';
-    ctx.fillText('Катя о душевном',540,1806);
     const blob=await new Promise((res,rej)=>canvas.toBlob(x=>x?res(x):rej(new Error('Canvas export failed')),'image/jpeg',.94));
     if(revision!==cardRevision)return generateCard(); // The phrase changed during canvas export.
     if(state.imageBlob)return state.imageBlob;
@@ -606,12 +599,12 @@
     if(catalogueStatus==='ready') surveys=catalogue.questionnaires.map((q,i)=>
       '<button type="button" class="catalogue-card" data-action="survey-open" data-value="'+esc(q.id)+'">'+
       '<span class="catalogue-number">0'+(i+2)+'</span><span class="catalogue-copy"><strong>'+esc(q.title)+'</strong>'+
-      '<span>'+esc(descriptions[q.id] || q.description)+'</span><small>'+esc(ENGINE.minutesLabel(q))+' · '+q.questions.length+' '+(q.questions.length===21?'группа вопросов':'вопросов')+'</small></span>'+icon('arrow')+'</button>'
+      '<span>'+esc(descriptions[q.id] || q.description)+'</span><small>'+q.questions.length+' вопросов'+'</small></span>'+icon('arrow')+'</button>'
     ).join('');
     else surveys=catalogueStatus==='error'?'<div class="catalogue-message"><p>Опросники пока не загрузились. Практика с картами доступна.</p>'+act('Попробовать ещё раз','catalogue-retry','text-button')+'</div>':
       '<p class="catalogue-message" role="status">Загружаем опросники…</p>';
     setHtml('<div class="catalogue-scene"><p class="eyebrow"><span class="dash"></span>КАТЯ О ДУШЕВНОМ</p>'+
-      (entryMode==='tests'?'<h1>Опросники<br><em>Кати.</em></h1><p class="lead">Выберите опросник. Вы увидите примерное время и пояснение к результату. Можно остановиться в любой момент.</p>':'<h1>Несколько минут<br><em>для себя.</em></h1><p class="lead">Выберите то, что сейчас ближе. Можно остановиться в любой момент.</p>')+
+      (entryMode==='tests'?'<h1>Опросники<br><em>Кати.</em></h1><p class="lead">Выберите опросник. В конце вы получите пояснение и рекомендации. Можно остановиться в любой момент.</p>':'<h1>Несколько минут<br><em>для себя.</em></h1><p class="lead">Выберите то, что сейчас ближе. Можно остановиться в любой момент.</p>')+
       '<div class="catalogue-list">'+(entryMode==='tests'?'':'<button type="button" class="catalogue-card catalogue-mac" data-action="mac">'+
       '<span class="catalogue-number">01</span><span class="catalogue-copy"><strong>Когда всё на тебе</strong><span>Практика с метафорическими картами. Образ, несколько вопросов и ваша личная карточка.</span><small>5–7 минут · можно пропускать</small></span>'+icon('arrow')+'</button>')+surveys+'</div>'+
       '<p class="catalogue-privacy">Личные ответы остаются в этой вкладке. Вы сами решаете, сохранять ли итог и делиться ли им.</p>'+(entryMode==='tests'?act('Все материалы','all-products','text-button'):'')+'</div>');
@@ -675,10 +668,10 @@
     const q=currentSurvey();
     if(!q){resetAll();return;}
     setHtml('<div class="survey-scene survey-intro"><p class="eyebrow"><span class="dash"></span>В СВОЁМ ТЕМПЕ</p>'+
-      '<h2>'+esc(q.title)+'</h2><div class="survey-meta"><span>'+esc(ENGINE.minutesLabel(q))+'</span><span>'+q.questions.length+' вопросов</span></div>'+
-      '<div class="survey-description">'+paragraphs(q.description)+'</div><div class="survey-note">'+paragraphs(q.instructions)+'</div>'+
+      '<h2>'+esc(q.title)+'</h2><div class="survey-meta"><span>'+q.questions.length+' вопросов</span></div>'+
+      '<div class="survey-note">'+paragraphs(q.instructions)+'</div>'+
       '<p class="survey-notice">'+esc(q.notice)+'</p><div class="action-stack">'+act('Начать опросник','survey-begin','primary','arrow')+
-      act('Вернуться к выбору','catalog','text-button')+'</div><p class="survey-privacy">Ответы не сохраняются на сервере и не отправляются Кате. После обновления или закрытия вкладки они исчезнут. Поделиться итогом можно будет отдельно, только по вашему желанию.</p></div>');
+      act('Вернуться к выбору','catalog','text-button')+'</div><p class="survey-privacy">Ответы остаются в этой вкладке и исчезают при её закрытии или обновлении. Ничего не отправляется автоматически.</p></div>');
   }
 
   function renderSurveyQuestion() {
@@ -725,6 +718,15 @@
       act('Продолжить, если сейчас удобно','survey-support-continue','secondary')+'</div></div>');
   }
 
+  function ordinaryResultMarkup(q,result,includeOriginalSteps=true) {
+    const lines=ENGINE.reflectionLines(q,survey.answers);
+    const steps=[result.review_step,...(includeOriginalSteps?(result.recommendations||[]):[])].filter(Boolean);
+    const list=(heading,items)=>items.length?'<div class="result-recommendations"><h3>'+heading+'</h3><ul>'+items.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></div>':'';
+    return '<h2 class="survey-result-title">'+esc(result.title)+'</h2>'+
+      '<div class="survey-description">'+paragraphs(result.text)+(result.review_explanation?paragraphs(result.review_explanation):'')+'</div>'+
+      list('Что видно по вашим ответам',lines)+list('Что можно сделать',steps);
+  }
+
   function renderSurveySafety() {
     const q=currentSurvey();
     const safety=q?.safety;
@@ -733,7 +735,7 @@
     if(!evaluated?.complete){surveyScreen('survey-question');return;}
     setHtml('<div class="survey-scene"><p class="eyebrow"><span class="dash"></span>ВАШ ИТОГ</p>'+
       '<p class="result-questionnaire-name">'+esc(q.title)+'</p><div class="result-score"><strong>'+evaluated.score+'</strong><span>из '+evaluated.maximum+' баллов</span></div>'+
-      '<h2 class="survey-result-title">'+esc(evaluated.result.title)+'</h2><p class="survey-notice">Авторский опросник для размышления. Перед рекомендациями — ещё один необязательный вопрос.</p>'+
+      ordinaryResultMarkup(q,evaluated.result,false)+'<p class="survey-notice">Это опросник для размышления, а не оценка партнёра. По желанию — один вопрос о безопасности.</p>'+
       '<p class="eyebrow">ПО ЖЕЛАНИЮ</p>'+
       '<h2 class="safety-heading">'+esc(safety.text)+'</h2><p class="survey-notice">Этот ответ не влияет на балл и никому не передаётся. Можно не отвечать.</p>'+
       '<div class="action-stack safety-options">'+safety.options.map(o=>'<button type="button" class="secondary" data-action="survey-safety-answer" data-value="'+esc(o.id)+'">'+esc(o.label)+'</button>').join('')+'</div>'+act('Остановиться и удалить ответы','catalog','text-button')+'</div>');
@@ -759,7 +761,7 @@
     let body='';
     if(relationshipSafety) body='<p class="survey-notice">Число баллов не отменяет важность вашей безопасности. Обычные рекомендации о разговоре с партнёром здесь не показаны.</p>';
     else if(signal) body='<p class="survey-notice">Общая сумма не отменяет важность отмеченных мыслей. Ориентируйтесь прежде всего на рекомендации о поддержке выше.</p>';
-    else body='<h2 class="survey-result-title">'+esc(result.title)+'</h2>'+((q.id==='bdi2'||q.id==='gad7')&&result.min===0?'<p class="survey-notice">Это название диапазона в исходном опроснике, а не заключение о состоянии здоровья.</p>':'')+'<div class="survey-description">'+paragraphs(result.text)+'</div>'+((result.recommendations || []).length?'<div class="result-recommendations"><h3>Что можно сделать</h3><ul>'+result.recommendations.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></div>':'');
+    else body=ordinaryResultMarkup(q,result,q.id!=='relationships'||survey.safetyChoice==='no');
     setHtml('<div class="survey-scene survey-result"><p class="eyebrow"><span class="dash"></span>ВАШ ИТОГ</p>'+
       (signal?supportMarkup(signal.text):relationshipSafety?supportMarkup(q.safety.response):'')+
       '<p class="result-questionnaire-name">'+esc(q.title)+'</p><div class="result-score"><strong>'+evaluated.score+'</strong><span>из '+evaluated.maximum+' баллов</span></div>'+body+

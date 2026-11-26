@@ -50,6 +50,27 @@
     return { complete: true, missing: [], score, maximum, result };
   }
 
+  function reflectionLines(q, answers) {
+    const rows=q.questions.map(item=>({id:item.id, score:item.options.find(o=>o.id===answers[item.id])?.score, topic:q.reflection_topics?.[item.id]})).filter(x=>Number.isInteger(x.score)&&x.topic);
+    if(!rows.length)return [];
+    const lines=[];
+    if(q.id==='relationships'){
+      for(const [lo,hi,label] of [[3,3,'Наиболее устойчивые стороны'],[2,2,'Что есть, но не всегда'],[0,1,'Что сейчас может требовать внимания']]){
+        const items=rows.filter(x=>x.score>=lo&&x.score<=hi).map(x=>x.topic.label);
+        if(items.length)lines.push(label+': '+items.join(', ')+'.');
+      }
+      const weakest=[...rows].sort((a,b)=>a.score-b.score)[0];
+      lines.push('Небольшой шаг: '+weakest.topic.step);
+    }else{
+      const marked=rows.filter(x=>x.score>0&&!(q.id==='bdi2'&&x.id==='q9')).sort((a,b)=>b.score-a.score);
+      if(marked.length){
+        lines.push('В ответах особенно заметны: '+marked.slice(0,3).map(x=>x.topic.label).join(', ')+'.');
+        lines.push('Небольшой шаг: '+marked[0].topic.step);
+      }else lines.push('По этим ответам выраженных отдельных тем не выделилось.');
+    }
+    return lines;
+  }
+
   function safetySignal(questionnaire, answers) {
     const rule = questionnaire.safety;
     if (!rule || rule.type !== 'self_harm') return null;
@@ -65,5 +86,5 @@
     return time.min === time.max ? `около ${time.min} минут` : `${time.min}–${time.max} минут`;
   }
 
-  return { validateCatalogue, evaluate, safetySignal, minutesLabel };
+  return { validateCatalogue, evaluate, safetySignal, minutesLabel, reflectionLines };
 });
