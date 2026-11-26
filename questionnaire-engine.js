@@ -51,22 +51,39 @@
   }
 
   function reflectionLines(q, answers) {
-    const rows=q.questions.map(item=>({id:item.id, score:item.options.find(o=>o.id===answers[item.id])?.score, topic:q.reflection_topics?.[item.id]})).filter(x=>Number.isInteger(x.score)&&x.topic);
+    const rows=q.questions.map(item=>({id:item.id,score:item.options.find(o=>o.id===answers[item.id])?.score,topic:q.reflection_topics?.[item.id]})).filter(x=>Number.isInteger(x.score)&&x.topic);
     if(!rows.length)return [];
     const lines=[];
     if(q.id==='relationships'){
-      for(const [lo,hi,label] of [[3,3,'Наиболее устойчивые стороны'],[2,2,'Что есть, но не всегда'],[0,1,'Что сейчас может требовать внимания']]){
+      for(const [lo,hi,label] of [[3,3,'Наиболее устойчивые стороны'],[2,2,'Скорее есть опора'],[0,1,'Что сейчас может требовать внимания']]){
         const items=rows.filter(x=>x.score>=lo&&x.score<=hi).map(x=>x.topic.label);
         if(items.length)lines.push(label+': '+items.join(', ')+'.');
       }
-      const weakest=[...rows].sort((a,b)=>a.score-b.score)[0];
-      lines.push('Небольшой шаг: '+weakest.topic.step);
+      const weak=rows.filter(x=>x.score<3).sort((a,b)=>a.score-b.score);
+      const strong=rows.filter(x=>x.score>=2).sort((a,b)=>b.score-a.score);
+      const focus=[];
+      if(weak.length)focus.push(weak[0]);
+      if(strong.length&&!focus.includes(strong[0]))focus.push(strong[0]);
+      for(const row of [...rows].sort((a,b)=>a.score-b.score)){
+        if(focus.length>=2)break;
+        if(!focus.includes(row))focus.push(row);
+      }
+      for(const {score,topic:t} of focus){
+        const label=['полное несогласие','скорее несогласие','скорее согласие','полное согласие'][score];
+        lines.push(t.label.charAt(0).toUpperCase()+t.label.slice(1)+' ('+label+'). '+t.detail);
+      }
+      if(weak.length)lines.push('Ваш небольшой шаг: '+weak[0].topic.step);
+      else lines.push('Все восемь ответов высокие. Не нужно искусственно искать недостатки; отметьте, что поддерживает вас.');
     }else{
       const marked=rows.filter(x=>x.score>0&&!(q.id==='bdi2'&&x.id==='q9')).sort((a,b)=>b.score-a.score);
-      if(marked.length){
-        lines.push('В ответах особенно заметны: '+marked.slice(0,3).map(x=>x.topic.label).join(', ')+'.');
-        lines.push('Небольшой шаг: '+marked[0].topic.step);
-      }else lines.push('По этим ответам выраженных отдельных тем не выделилось.');
+      if(!marked.length)return ['По этим ответам отдельных отмеченных симптомов не выделилось. Это не исключает трудностей, о которых опросник не спрашивал.'];
+      lines.push('Отмечены проявления по '+marked.length+' из '+rows.length+' вопросов. Ниже — примеры тем с наиболее высокими отметками; при одинаковом балле порядок не означает большую важность.');
+      for(const {score,topic:t} of marked.slice(0,2)){
+        const label=q.id==='gad7'?['','несколько дней','более недели','почти каждый день'][score]:'выбранный ответ: '+score+' из 3';
+        lines.push(t.label.charAt(0).toUpperCase()+t.label.slice(1)+' ('+label+'). '+t.detail);
+      }
+      if(marked.length>2)lines.push('Другие отмеченные темы: '+marked.slice(2).map(x=>x.topic.label).join(', ')+'.');
+      lines.push('Ваш небольшой шаг: '+marked[0].topic.step);
     }
     return lines;
   }

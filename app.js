@@ -4,7 +4,7 @@
 'use strict';
 
 (function () {
-  const APP_VERSION = '3.2.0';
+  const APP_VERSION = '3.3.0';
   const params = new URLSearchParams(location.search);
   const hashParams = new URLSearchParams(location.hash.slice(1));
   let entryMode = params.get('mode') || params.get('tgWebAppStartParam') || hashParams.get('tgWebAppStartParam') || 'all';
@@ -720,11 +720,14 @@
 
   function ordinaryResultMarkup(q,result,includeOriginalSteps=true) {
     const lines=ENGINE.reflectionLines(q,survey.answers);
-    const steps=[result.review_step,...(includeOriginalSteps?(result.recommendations||[]):[])].filter(Boolean);
-    const list=(heading,items)=>items.length?'<div class="result-recommendations"><h3>'+heading+'</h3><ul>'+items.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></div>':'';
-    return '<h2 class="survey-result-title">'+esc(result.title)+'</h2>'+
-      '<div class="survey-description">'+paragraphs(result.text)+(result.review_explanation?paragraphs(result.review_explanation):'')+'</div>'+
-      list('Что видно по вашим ответам',lines)+list('Что можно сделать',steps);
+    const report=result.expanded_report;
+    const list=(heading,items,tag='ul')=>items.length?'<div class="result-recommendations"><h3>'+heading+'</h3><'+tag+'>'+items.map(t=>'<li>'+esc(t)+'</li>').join('')+'</'+tag+'></div>':'';
+    const section=(heading,text)=>'<section class="result-recommendations"><h3>'+heading+'</h3><div class="survey-description">'+paragraphs(text)+'</div></section>';
+    return '<h2 class="survey-result-title">'+esc(report.heading)+'</h2>'+
+      section('Что означает результат',report.meaning)+section('Как это может отражаться на жизни',report.context)+
+      list('Что видно по вашим ответам',lines)+list('Что можно сделать',report.steps,'ol')+
+      section('Когда стоит обратиться за поддержкой',report.support)+
+      '<p class="survey-notice">'+(q.id==='relationships'?'Авторский опросник для размышления. Диапазоны не являются клиническими нормами.':'Это автоматическая расшифровка ответов, не диагноз и не индивидуальный план лечения.')+'</p>';
   }
 
   function renderSurveySafety() {

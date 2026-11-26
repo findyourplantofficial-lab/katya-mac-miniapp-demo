@@ -289,3 +289,8 @@ textarea:focus-visible {outline:none}
 }
 
 .closing-prompts{margin:12px 0 18px;display:grid;gap:9px}.closing-prompts p{margin:0;padding:10px 14px;background:rgba(255,255,255,.45);border-radius:12px;font-size:16px;line-height:1.4;color:inherit}
+
+/* Expanded results: readable sections and numbered practical steps. */
+.result-recommendations ol { padding-left: 1.35rem; margin: .65rem 0 .2rem; }
+.result-recommendations ol li { padding-left: .25rem; margin-bottom: .7rem; line-height: 1.65; }
+.result-recommendations .survey-description p { margin: .45rem 0 .3rem; }
