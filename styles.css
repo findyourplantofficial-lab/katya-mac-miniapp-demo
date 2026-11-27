@@ -294,3 +294,13 @@ textarea:focus-visible {outline:none}
 .result-recommendations ol { padding-left: 1.35rem; margin: .65rem 0 .2rem; }
 .result-recommendations ol li { padding-left: .25rem; margin-bottom: .7rem; line-height: 1.65; }
 .result-recommendations .survey-description p { margin: .45rem 0 .3rem; }
+
+/* Editorial, warm, reader-friendly reports. */
+.rich-plan { margin: 2rem 0 1.5rem; padding-top: 1.6rem; border-top: 1px solid #d8d6cb; }
+.rich-plan h2 { margin-bottom: .65rem; }
+.rich-plan-item { margin: .9rem 0; padding: 1rem 1.1rem; border: 1px solid #dddacf; background: #f7f4ed; border-radius: 15px; }
+.rich-plan-item h3 { margin: 0 0 .45rem; font-size: 1.12rem; font-weight: 500; }
+.rich-plan-item p, .rich-summary p { margin: 0; line-height: 1.65; }
+.rich-summary { border-top: 1px solid #d8d6cb; border-bottom: 1px solid #d8d6cb; padding: 1.25rem 0; margin: 1.5rem 0; }
+.rich-summary h3 { margin: 0 0 .6rem; }
+.rich-summary small { display: block; font-size: .84rem; line-height: 1.5; margin-top: .7rem; color: #575b50; }

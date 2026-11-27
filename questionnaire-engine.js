@@ -65,7 +65,7 @@
       if(weak.length)focus.push(weak[0]);
       if(strong.length&&!focus.includes(strong[0]))focus.push(strong[0]);
       for(const row of [...rows].sort((a,b)=>a.score-b.score)){
-        if(focus.length>=2)break;
+        if(focus.length>=3)break;
         if(!focus.includes(row))focus.push(row);
       }
       for(const {score,topic:t} of focus){
@@ -78,11 +78,13 @@
       const marked=rows.filter(x=>x.score>0&&!(q.id==='bdi2'&&x.id==='q9')).sort((a,b)=>b.score-a.score);
       if(!marked.length)return ['По этим ответам отдельных отмеченных симптомов не выделилось. Это не исключает трудностей, о которых опросник не спрашивал.'];
       lines.push('Отмечены проявления по '+marked.length+' из '+rows.length+' вопросов. Ниже — примеры тем с наиболее высокими отметками; при одинаковом балле порядок не означает большую важность.');
-      for(const {score,topic:t} of marked.slice(0,2)){
+      for(const {score,topic:t} of marked.slice(0,3)){
         const label=q.id==='gad7'?['','несколько дней','более недели','почти каждый день'][score]:'выбранный ответ: '+score+' из 3';
         lines.push(t.label.charAt(0).toUpperCase()+t.label.slice(1)+' ('+label+'). '+t.detail);
       }
-      if(marked.length>2)lines.push('Другие отмеченные темы: '+marked.slice(2).map(x=>x.topic.label).join(', ')+'.');
+      if(marked.length>3)lines.push('Другие отмеченные темы: '+marked.slice(3).map(x=>x.topic.label).join(', ')+'.');
+      const quiet=rows.filter(x=>x.score===0&&!(q.id==='bdi2'&&x.id==='q9')).slice(0,3).map(x=>x.topic.label);
+      if(quiet.length)lines.push('Что по ответам сейчас не отмечено: '+quiet.join(', ')+'. Это только отдельные пункты опросника, не общая оценка благополучия.');
       lines.push('Ваш небольшой шаг: '+marked[0].topic.step);
     }
     return lines;

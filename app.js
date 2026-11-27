@@ -4,7 +4,7 @@
 'use strict';
 
 (function () {
-  const APP_VERSION = '3.3.0';
+  const APP_VERSION = '3.4.0';
   const params = new URLSearchParams(location.search);
   const hashParams = new URLSearchParams(location.hash.slice(1));
   let entryMode = params.get('mode') || params.get('tgWebAppStartParam') || hashParams.get('tgWebAppStartParam') || 'all';
@@ -718,16 +718,22 @@
       act('Продолжить, если сейчас удобно','survey-support-continue','secondary')+'</div></div>');
   }
 
-  function ordinaryResultMarkup(q,result,includeOriginalSteps=true) {
+  function ordinaryResultMarkup(q,result,includePlan=true) {
     const lines=ENGINE.reflectionLines(q,survey.answers);
-    const report=result.expanded_report;
-    const list=(heading,items,tag='ul')=>items.length?'<div class="result-recommendations"><h3>'+heading+'</h3><'+tag+'>'+items.map(t=>'<li>'+esc(t)+'</li>').join('')+'</'+tag+'></div>':'';
+    const report=result.expanded_report, rich=result.rich_report;
+    const list=(heading,items,tag='ul',note='')=>items.length?'<section class="result-recommendations"><h3>'+heading+'</h3>'+(note?'<p class="survey-notice">'+esc(note)+'</p>':'')+'<'+tag+'>'+items.map(t=>'<li>'+esc(t)+'</li>').join('')+'</'+tag+'></section>':'';
     const section=(heading,text)=>'<section class="result-recommendations"><h3>'+heading+'</h3><div class="survey-description">'+paragraphs(text)+'</div></section>';
-    return '<h2 class="survey-result-title">'+esc(report.heading)+'</h2>'+
-      section('Что означает результат',report.meaning)+section('Как это может отражаться на жизни',report.context)+
-      list('Что видно по вашим ответам',lines)+list('Что можно сделать',report.steps,'ol')+
+    const body='<h2 class="survey-result-title">'+esc(report.heading)+'</h2>'+
+      section('🌿 Что означает результат',report.meaning)+section('Как это может отражаться на жизни',report.context)+
+      list('💭 Возможно, вам знакомы такие ситуации',rich.situations,'ul','Это примеры для размышления, а не утверждения о вас.')+
+      list('🔎 Что видно по вашим ответам',lines)+list('✨ Что можно сделать',report.steps,'ol')+
       section('Когда стоит обратиться за поддержкой',report.support)+
       '<p class="survey-notice">'+(q.id==='relationships'?'Авторский опросник для размышления. Диапазоны не являются клиническими нормами.':'Это автоматическая расшифровка ответов, не диагноз и не индивидуальный план лечения.')+'</p>';
+    if(!includePlan)return body;
+    return body+'<section class="rich-plan"><p class="eyebrow">ПРОДОЛЖЕНИЕ РАЗБОРА</p><h2>🌱 Как применить это<br>в обычной жизни</h2><p class="lead">Не обязательно пробовать всё. Выберите то, что подходит вам сейчас.</p>'+
+      rich.routine.map(x=>'<div class="rich-plan-item"><h3>'+esc(x.label)+'</h3><p>'+esc(x.text)+'</p></div>').join('')+'</section>'+
+      section('🗓 На ближайшую неделю',rich.week)+section('Что не нужно требовать от себя',rich.avoid)+section('💬 Вопрос к себе',rich.question)+
+      '<section class="rich-summary"><h3>Коротко о главном</h3><p>'+esc(rich.summary)+'</p><small>Общие идеи для саморефлексии, не индивидуальное назначение.</small></section>';
   }
 
   function renderSurveySafety() {
@@ -738,7 +744,7 @@
     if(!evaluated?.complete){surveyScreen('survey-question');return;}
     setHtml('<div class="survey-scene"><p class="eyebrow"><span class="dash"></span>ВАШ ИТОГ</p>'+
       '<p class="result-questionnaire-name">'+esc(q.title)+'</p><div class="result-score"><strong>'+evaluated.score+'</strong><span>из '+evaluated.maximum+' баллов</span></div>'+
-      ordinaryResultMarkup(q,evaluated.result,false)+'<p class="survey-notice">Это опросник для размышления, а не оценка партнёра. По желанию — один вопрос о безопасности.</p>'+
+      ordinaryResultMarkup(q,evaluated.result,false)+'<p class="survey-notice">Это опросник для размышления, а не оценка партнёра. По желанию — один вопрос о безопасности. Затем покажем практические рекомендации; вопрос можно пропустить.</p>'+
       '<p class="eyebrow">ПО ЖЕЛАНИЮ</p>'+
       '<h2 class="safety-heading">'+esc(safety.text)+'</h2><p class="survey-notice">Этот ответ не влияет на балл и никому не передаётся. Можно не отвечать.</p>'+
       '<div class="action-stack safety-options">'+safety.options.map(o=>'<button type="button" class="secondary" data-action="survey-safety-answer" data-value="'+esc(o.id)+'">'+esc(o.label)+'</button>').join('')+'</div>'+act('Остановиться и удалить ответы','catalog','text-button')+'</div>');
@@ -764,7 +770,7 @@
     let body='';
     if(relationshipSafety) body='<p class="survey-notice">Число баллов не отменяет важность вашей безопасности. Обычные рекомендации о разговоре с партнёром здесь не показаны.</p>';
     else if(signal) body='<p class="survey-notice">Общая сумма не отменяет важность отмеченных мыслей. Ориентируйтесь прежде всего на рекомендации о поддержке выше.</p>';
-    else body=ordinaryResultMarkup(q,result,q.id!=='relationships'||survey.safetyChoice==='no');
+    else body=ordinaryResultMarkup(q,result,true);
     setHtml('<div class="survey-scene survey-result"><p class="eyebrow"><span class="dash"></span>ВАШ ИТОГ</p>'+
       (signal?supportMarkup(signal.text):relationshipSafety?supportMarkup(q.safety.response):'')+
       '<p class="result-questionnaire-name">'+esc(q.title)+'</p><div class="result-score"><strong>'+evaluated.score+'</strong><span>из '+evaluated.maximum+' баллов</span></div>'+body+
